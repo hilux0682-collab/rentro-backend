@@ -1,0 +1,14 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const authController_js_1 = require("../controllers/authController.js");
+const auth_js_1 = require("../middleware/auth.js");
+const validate_js_1 = require("../middleware/validate.js");
+const authValidator_js_1 = require("../validators/authValidator.js");
+const rateLimiter_js_1 = require("../middleware/rateLimiter.js");
+const router = (0, express_1.Router)();
+router.post('/owner/login', rateLimiter_js_1.authRateLimiter, (0, validate_js_1.validateRequest)(authValidator_js_1.ownerLoginSchema), authController_js_1.ownerLogin);
+router.post('/tenant/login', rateLimiter_js_1.authRateLimiter, (0, validate_js_1.validateRequest)(authValidator_js_1.tenantLoginSchema), authController_js_1.tenantLogin);
+router.get('/me', auth_js_1.authenticateJWT, authController_js_1.getMe);
+router.post('/change-password', auth_js_1.authenticateJWT, (0, validate_js_1.validateRequest)(authValidator_js_1.changePasswordSchema), authController_js_1.changePassword);
+exports.default = router;

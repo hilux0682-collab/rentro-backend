@@ -1,0 +1,181 @@
+import { Response } from 'express';
+import bcrypt from 'bcryptjs';
+import { Tenant } from '../models/Tenant.js';
+import { User } from '../models/User.js';
+import { Property } from '../models/Property.js';
+import { sendSuccess, sendError } from '../utils/apiResponse.js';
+import { AuthenticatedRequest } from '../middleware/auth.js';
+
+export const getTenants = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.user || req.user.role !== 'owner') {
+      return sendError(res, 'Unauthorized', 403);
+    }
+
+    const { status, propertyId } = req.query;
+
+    const filter: any = { owner: req.user.userId };
+    if (status) filter.status = status;
+    if (propertyId) filter.property = propertyId;
+
+    const tenants = await Tenant.find(filter)
+      .populate('property', 'name address propertyType')
+      .sort({ createdAt: -1 });
+
+    return sendSuccess(res, 'Tenants fetched successfully', tenants);
+  } catch (error: any) {
+    return sendError(res, error.message || 'Server error', 500);
+  }
+};
+
+export const getTenantById = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    // Tenant role can only view their own profile
+    if (req.user?.role === 'tenant' && req.user.tenantId !== id) {
+      return sendError(res, 'Forbidden', 403);
+    }
+
+    const tenant = await Tenant.findById(id).populate('property owner', 'name email address mobileNumber');
+
+    if (!tenant) {
+      return sendError(res, 'Tenant not found', 404);
+    }
+
+    return sendSuccess(res, 'Tenant fetched successfully', tenant);
+  } catch (error: any) {
+    return sendError(res, error.message || 'Server error', 500);
+  }
+};
+
+export const createTenant = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.user || req.user.role !== 'owner') {
+      return sendError(res, 'Unauthorized', 403);
+    }
+
+    const {
+      name,
+      mobileNumber,
+      password,
+      aadhaarNumber,
+      property,
+      roomNumber,
+      monthlyRent,
+      deposit,
+      moveInDate,
+      status = 'Active',
+    } = req.body;
+
+    // Check if mobile number already exists in User collection
+    const existingUser = await User.findOne({ mobileNumber });
+    if (existingUser) {
+      return sendError(res, 'A tenant account with this mobile number already exists', 400);
+    }
+
+    // Verify property exists & belongs to owner
+    const propDoc = await Property.findOne({ _id: property, owner: req.user.userId });
+    if (!propDoc) {
+      return sendError(res, 'Property not found or unauthorized', 404);
+    }
+
+    // Hash password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    // Create User account
+    const tenantUser = new User({
+      name,
+      mobileNumber,
+      password: hashedPassword,
+      role: 'tenant',
+    });
+    await tenantUser.save();
+
+    // Create Tenant record
+    const tenant = new Tenant({
+      name,
+      mobileNumber,
+      aadhaarNumber,
+      property,
+      roomNumber,
+      monthlyRent,
+      deposit,
+      moveInDate,
+      status,
+      owner: req.user.userId,
+      user: tenantUser._id,
+    });
+    await tenant.save();
+
+    // Link tenantRef to User
+    tenantUser.tenantRef = tenant._id as any;
+    await tenantUser.save();
+
+    const populatedTenant = await Tenant.findById(tenant._id).populate('property', 'name address propertyType');
+
+    return sendSuccess(res, 'Tenant created successfully with login credentials', populatedTenant, 201);
+  } catch (error: any) {
+    return sendError(res, error.message || 'Server error', 500);
+  }
+};
+
+export const updateTenant = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.user || req.user.role !== 'owner') {
+      return sendError(res, 'Unauthorized', 403);
+    }
+
+    const { id } = req.params;
+    const tenant = await Tenant.findOne({ _id: id, owner: req.user.userId });
+
+    if (!tenant) {
+      return sendError(res, 'Tenant not found or unauthorized', 404);
+    }
+
+    // Update tenant fields
+    Object.assign(tenant, req.body);
+    await tenant.save();
+
+    // Sync User name and mobile if changed
+    if (tenant.user) {
+      await User.findByIdAndUpdate(tenant.user, {
+        name: tenant.name,
+        mobileNumber: tenant.mobileNumber,
+      });
+    }
+
+    const updatedTenant = await Tenant.findById(id).populate('property', 'name address propertyType');
+
+    return sendSuccess(res, 'Tenant updated successfully', updatedTenant);
+  } catch (error: any) {
+    return sendError(res, error.message || 'Server error', 500);
+  }
+};
+
+export const deleteTenant = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.user || req.user.role !== 'owner') {
+      return sendError(res, 'Unauthorized', 403);
+    }
+
+    const { id } = req.params;
+    const tenant = await Tenant.findOne({ _id: id, owner: req.user.userId });
+
+    if (!tenant) {
+      return sendError(res, 'Tenant not found or unauthorized', 404);
+    }
+
+    // Delete associated User account
+    if (tenant.user) {
+      await User.findByIdAndDelete(tenant.user);
+    }
+
+    await Tenant.findByIdAndDelete(id);
+
+    return sendSuccess(res, 'Tenant and user account deleted successfully');
+  } catch (error: any) {
+    return sendError(res, error.message || 'Server error', 500);
+  }
+};

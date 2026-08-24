@@ -1,0 +1,13 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const electricityController_js_1 = require("../controllers/electricityController.js");
+const auth_js_1 = require("../middleware/auth.js");
+const role_js_1 = require("../middleware/role.js");
+const validate_js_1 = require("../middleware/validate.js");
+const electricityValidator_js_1 = require("../validators/electricityValidator.js");
+const router = (0, express_1.Router)();
+router.use(auth_js_1.authenticateJWT);
+router.get('/', electricityController_js_1.getElectricityReadings);
+router.post('/', (0, role_js_1.requireRole)(['owner']), (0, validate_js_1.validateRequest)(electricityValidator_js_1.createElectricityReadingSchema), electricityController_js_1.createOrUpdateElectricityReading);
+exports.default = router;

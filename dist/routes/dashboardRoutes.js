@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const dashboardController_js_1 = require("../controllers/dashboardController.js");
+const auth_js_1 = require("../middleware/auth.js");
+const role_js_1 = require("../middleware/role.js");
+const router = (0, express_1.Router)();
+router.use(auth_js_1.authenticateJWT);
+router.get('/owner', (0, role_js_1.requireRole)(['owner']), dashboardController_js_1.getOwnerDashboard);
+router.get('/tenant', (0, role_js_1.requireRole)(['tenant']), dashboardController_js_1.getTenantDashboard);
+exports.default = router;

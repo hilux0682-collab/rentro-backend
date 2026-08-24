@@ -1,0 +1,12 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const receiptController_js_1 = require("../controllers/receiptController.js");
+const auth_js_1 = require("../middleware/auth.js");
+const role_js_1 = require("../middleware/role.js");
+const router = (0, express_1.Router)();
+router.use(auth_js_1.authenticateJWT);
+router.get('/', receiptController_js_1.getReceipts);
+router.get('/:id', receiptController_js_1.getReceiptById);
+router.post('/generate', (0, role_js_1.requireRole)(['owner']), receiptController_js_1.generateReceipt);
+exports.default = router;

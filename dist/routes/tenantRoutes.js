@@ -1,0 +1,16 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const tenantController_js_1 = require("../controllers/tenantController.js");
+const auth_js_1 = require("../middleware/auth.js");
+const role_js_1 = require("../middleware/role.js");
+const validate_js_1 = require("../middleware/validate.js");
+const tenantValidator_js_1 = require("../validators/tenantValidator.js");
+const router = (0, express_1.Router)();
+router.use(auth_js_1.authenticateJWT);
+router.get('/', (0, role_js_1.requireRole)(['owner']), tenantController_js_1.getTenants);
+router.get('/:id', tenantController_js_1.getTenantById);
+router.post('/', (0, role_js_1.requireRole)(['owner']), (0, validate_js_1.validateRequest)(tenantValidator_js_1.createTenantSchema), tenantController_js_1.createTenant);
+router.put('/:id', (0, role_js_1.requireRole)(['owner']), (0, validate_js_1.validateRequest)(tenantValidator_js_1.updateTenantSchema), tenantController_js_1.updateTenant);
+router.delete('/:id', (0, role_js_1.requireRole)(['owner']), tenantController_js_1.deleteTenant);
+exports.default = router;
