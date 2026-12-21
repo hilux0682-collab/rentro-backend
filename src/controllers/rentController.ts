@@ -159,14 +159,15 @@ export const getRentEntries = async (req: AuthenticatedRequest, res: Response) =
 
     const filter: any = {};
 
+    if (status) filter.status = status;
+    if (month) filter.month = month;
+
     if (req.user?.role === 'tenant') {
       if (!req.user.tenantId) {
         return sendError(res, 'Tenant record not found', 404);
       }
       filter.tenant = req.user.tenantId;
     } else {
-      if (status) filter.status = status;
-      if (month) filter.month = month;
       if (tenantId) filter.tenant = tenantId;
       if (propertyId) filter.property = propertyId;
     }
