@@ -210,3 +210,29 @@ export const getPendingRent = async (req: AuthenticatedRequest, res: Response) =
     return sendError(res, error.message || 'Server error', 500);
   }
 };
+
+export const deleteRentEntry = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.user || req.user.role !== 'owner') {
+      return sendError(res, 'Unauthorized', 403);
+    }
+
+    const { id } = req.params;
+    const rentEntry = await RentEntry.findById(id).populate('tenant');
+    if (!rentEntry) {
+      return sendError(res, 'Rent entry not found', 404);
+    }
+
+    const tenant = rentEntry.tenant as any;
+    if (tenant?.owner && tenant.owner.toString() !== req.user.userId) {
+      return sendError(res, 'Unauthorized to delete this rent entry', 403);
+    }
+
+    await Receipt.deleteMany({ rentEntry: rentEntry._id });
+    await RentEntry.findByIdAndDelete(id);
+
+    return sendSuccess(res, 'Rent entry deleted successfully');
+  } catch (error: any) {
+    return sendError(res, error.message || 'Server error', 500);
+  }
+};
