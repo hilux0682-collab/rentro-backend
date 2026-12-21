@@ -12,6 +12,7 @@ import electricityRoutes from './routes/electricityRoutes.js';
 import rentRoutes from './routes/rentRoutes.js';
 import receiptRoutes from './routes/receiptRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.use('/api/electricity', electricityRoutes);
 app.use('/api/rent', rentRoutes);
 app.use('/api/receipts', receiptRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Centralized Error Handling
 app.use(errorHandler);
