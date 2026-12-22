@@ -5,6 +5,8 @@ import {
   createTenant,
   updateTenant,
   deleteTenant,
+  getSettlementPreview,
+  moveOutTenant,
 } from '../controllers/tenantController.js';
 import { authenticateJWT } from '../middleware/auth.js';
 import { requireRole } from '../middleware/role.js';
@@ -20,5 +22,7 @@ router.get('/:id', getTenantById);
 router.post('/', requireRole(['owner']), validateRequest(createTenantSchema), createTenant);
 router.put('/:id', requireRole(['owner']), validateRequest(updateTenantSchema), updateTenant);
 router.delete('/:id', requireRole(['owner']), deleteTenant);
+router.get('/:id/settlement-preview', requireRole(['owner']), getSettlementPreview);
+router.post('/:id/move-out', requireRole(['owner']), moveOutTenant);
 
 export default router;

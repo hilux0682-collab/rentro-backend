@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs';
 import { Tenant } from '../models/Tenant.js';
 import { User } from '../models/User.js';
 import { Property } from '../models/Property.js';
+import { RentEntry } from '../models/RentEntry.js';
+import { generateReceiptNumber } from '../utils/receiptGenerator.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
 
@@ -175,6 +177,113 @@ export const deleteTenant = async (req: AuthenticatedRequest, res: Response) => 
     await Tenant.findByIdAndDelete(id);
 
     return sendSuccess(res, 'Tenant and user account deleted successfully');
+  } catch (error: any) {
+    return sendError(res, error.message || 'Server error', 500);
+  }
+};
+
+export const getSettlementPreview = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.user || req.user.role !== 'owner') {
+      return sendError(res, 'Unauthorized', 403);
+    }
+
+    const { id } = req.params;
+    const tenant = await Tenant.findOne({ _id: id, owner: req.user.userId }).populate(
+      'property',
+      'name address'
+    );
+    if (!tenant) {
+      return sendError(res, 'Tenant not found or unauthorized', 404);
+    }
+
+    const pendingEntries = await RentEntry.find({
+      tenant: tenant._id,
+      status: { $in: ['Pending', 'Partial'] },
+    }).sort({ month: 1 });
+
+    const pendingRent = pendingEntries.reduce(
+      (sum, entry) => sum + Math.max(0, entry.totalAmount - (entry.paidAmount || 0)),
+      0
+    );
+
+    return sendSuccess(res, 'Settlement preview fetched successfully', {
+      tenant,
+      deposit: tenant.deposit || 0,
+      pendingRent,
+      pendingEntries,
+    });
+  } catch (error: any) {
+    return sendError(res, error.message || 'Server error', 500);
+  }
+};
+
+export const moveOutTenant = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.user || req.user.role !== 'owner') {
+      return sendError(res, 'Unauthorized', 403);
+    }
+
+    const { id } = req.params;
+    const {
+      extraElectricity = 0,
+      damages = 0,
+      remarks = '',
+      moveOutDate,
+    } = req.body;
+
+    const tenant = await Tenant.findOne({ _id: id, owner: req.user.userId }).populate(
+      'property',
+      'name address'
+    );
+    if (!tenant) {
+      return sendError(res, 'Tenant not found or unauthorized', 404);
+    }
+
+    const pendingEntries = await RentEntry.find({
+      tenant: tenant._id,
+      status: { $in: ['Pending', 'Partial'] },
+    });
+
+    const pendingRent = pendingEntries.reduce(
+      (sum, entry) => sum + Math.max(0, entry.totalAmount - (entry.paidAmount || 0)),
+      0
+    );
+
+    const deposit = tenant.deposit || 0;
+    const electricityCharge = Number(extraElectricity) || 0;
+    const damagesCharge = Number(damages) || 0;
+    const totalDeductions = pendingRent + electricityCharge + damagesCharge;
+    const finalBalance = deposit - totalDeductions;
+
+    tenant.status = 'Moved Out';
+    await tenant.save();
+
+    const settlementType =
+      finalBalance > 0 ? 'Refund' : finalBalance < 0 ? 'Due' : 'Settled';
+
+    const receipt = {
+      receiptNumber: generateReceiptNumber().replace('RCP-', 'STL-'),
+      tenant: {
+        _id: tenant._id,
+        name: tenant.name,
+        mobileNumber: tenant.mobileNumber,
+        roomNumber: tenant.roomNumber,
+      },
+      property: tenant.property,
+      moveOutDate: moveOutDate ? new Date(moveOutDate) : new Date(),
+      deposit,
+      pendingRent,
+      extraElectricity: electricityCharge,
+      damages: damagesCharge,
+      totalDeductions,
+      finalBalance,
+      settlementType,
+      remarks,
+      settledAt: new Date(),
+    };
+
+    return sendSuccess(res, 'Tenant moved out and settlement generated successfully', receipt);
   } catch (error: any) {
     return sendError(res, error.message || 'Server error', 500);
   }
