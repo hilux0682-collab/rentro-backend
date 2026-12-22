@@ -69,9 +69,16 @@ export const sendRentReminder = async (req: AuthenticatedRequest, res: Response)
     }
 
     const dueAmount = rentEntry.totalAmount - (rentEntry.paidAmount || 0);
-    const lang = req.body?.lang === 'gu' ? 'gu' : 'en';
+    const { lang: rawLang, customTitle, customBody } = req.body || {};
+    const lang = rawLang === 'gu' ? 'gu' : 'en';
     const payload = JSON.stringify(
-      lang === 'gu'
+      customBody
+        ? {
+            title: customTitle || 'Rentro Reminder',
+            body: customBody,
+            url: '/tenant/payments',
+          }
+        : lang === 'gu'
         ? {
             title: 'ભાડા ચુકવણી રીમાઇન્ડર',
             body: `નમસ્તે ${tenant.name}, ${rentEntry.month} મહિનાનું તમારું ₹${dueAmount} ભાડું બાકી છે. કૃપા કરીને સમયસર ચુકવણી કરો.`,
