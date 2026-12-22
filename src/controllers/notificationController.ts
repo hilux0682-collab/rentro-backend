@@ -69,11 +69,20 @@ export const sendRentReminder = async (req: AuthenticatedRequest, res: Response)
     }
 
     const dueAmount = rentEntry.totalAmount - (rentEntry.paidAmount || 0);
-    const payload = JSON.stringify({
-      title: 'Rent Payment Reminder',
-      body: `Hi ${tenant.name}, your rent of ₹${dueAmount} for ${rentEntry.month} is pending.`,
-      url: '/tenant/payments',
-    });
+    const lang = req.body?.lang === 'gu' ? 'gu' : 'en';
+    const payload = JSON.stringify(
+      lang === 'gu'
+        ? {
+            title: 'ભાડા ચુકવણી રીમાઇન્ડર',
+            body: `નમસ્તે ${tenant.name}, ${rentEntry.month} મહિનાનું તમારું ₹${dueAmount} ભાડું બાકી છે. કૃપા કરીને સમયસર ચુકવણી કરો.`,
+            url: '/tenant/payments',
+          }
+        : {
+            title: 'Rent Payment Reminder',
+            body: `Hi ${tenant.name}, your rent of ₹${dueAmount} for ${rentEntry.month} is pending.`,
+            url: '/tenant/payments',
+          }
+    );
 
     let sentCount = 0;
     for (const sub of subscriptions) {
